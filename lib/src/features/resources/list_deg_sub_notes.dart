@@ -52,7 +52,7 @@ class _ListDegSubNotesPageState extends State<ListDegSubNotesPage> {
       }
       // CASE 2: Show notes of a subject
       else if (widget.subId != null) {
-        print("the subId is ${widget.subId}");
+        // print("the subId is ${widget.subId}");
         items = await note_service.getNotesBySubject(widget.subId!);
         pageTitle = "Notes";
       }
@@ -69,7 +69,7 @@ class _ListDegSubNotesPageState extends State<ListDegSubNotesPage> {
 
       setState(() => isLoading = false);
     } catch (e) {
-      print('Error loading data: $e');
+      // print('Error loading data: $e');
       setState(() => isLoading = false);
     }
   }
@@ -108,6 +108,7 @@ class _ListDegSubNotesPageState extends State<ListDegSubNotesPage> {
     }
     // Degrees: navigate to subjects of degree
     else if (widget.dptId != null) {
+      
       context.push('/search/dpt/${widget.dptId}/degree/${item['id']}/subject');
     }
   }

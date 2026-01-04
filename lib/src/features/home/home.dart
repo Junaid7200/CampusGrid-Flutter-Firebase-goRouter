@@ -13,6 +13,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   String? displayName = null;
+  
   List<Map<String, dynamic>> _mostLikedNotes = [];
   List<Map<String, dynamic>> _recentlyAddedNotes = [];
   bool _isLoading = true;
@@ -41,7 +42,7 @@ class _HomePageState extends State<HomePage> {
       });
     } catch (e) {
       // Handle error
-      print('Error loading notes: $e');
+      // print('Error loading notes: $e');
       setState(() {
         _isLoading = false;
       });

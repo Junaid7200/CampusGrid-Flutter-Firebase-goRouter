@@ -4,11 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 final FirebaseAuth _auth = FirebaseAuth.instance;
 final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-String? getCurrentUserDisplayName() {
-  final user = _auth.currentUser;
-  return user?.displayName;
-}
-
 String? getCurrentUserEmail() {
   final user = _auth.currentUser;
   return user?.email;
