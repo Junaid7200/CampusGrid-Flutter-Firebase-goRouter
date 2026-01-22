@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:async';
 
 final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -95,104 +96,127 @@ Future<void> initializeGoogleSignIn() async {
     }
   }
 }
-
 Future<User?> signInWithGoogle() async {
   try {
-    // Ensure Google Sign-In is initialized
-    await initializeGoogleSignIn();
+    if (kIsWeb) {
+      // Web-specific implementation
+      GoogleAuthProvider googleProvider = GoogleAuthProvider();
+      
+      // Optional: Add scopes if needed
+      googleProvider.addScope('https://www.googleapis.com/auth/userinfo.email');
+      googleProvider.addScope('https://www.googleapis.com/auth/userinfo.profile');
+      
+      // Sign in with popup
+      final userCredential = await _auth.signInWithPopup(googleProvider);
+      final user = userCredential.user;
 
-    // Create a Completer to handle the event-driven API
-    final Completer<GoogleSignInAccount?> completer =
-        Completer<GoogleSignInAccount?>();
-
-    // Listen to authentication events
-    StreamSubscription<GoogleSignInAuthenticationEvent>? authEventSubscription;
-    authEventSubscription = GoogleSignIn.instance.authenticationEvents.listen((
-      event,
-    ) {
-      if (event is GoogleSignInAuthenticationEventSignIn) {
-        if (!completer.isCompleted) {
-          completer.complete(event.user);
-          authEventSubscription?.cancel();
+      // Create or update user document in Firestore
+      if (user != null) {
+        final userDoc = await _firestore.collection('users').doc(user.uid).get();
+        
+        if (userDoc.exists) {
+          // Existing user - only update display name and email
+          await _firestore.collection('users').doc(user.uid).update({
+            'displayName': user.displayName ?? 'No Name',
+            'email': user.email,
+          });
+        } else {
+          // New user - initialize with default values
+          await _firestore.collection('users').doc(user.uid).set({
+            'displayName': user.displayName ?? 'No Name',
+            'email': user.email,
+            'createdAt': FieldValue.serverTimestamp(),
+            'notesCount': 0,
+            'likesReceived': 0,
+            'savedNotes': 0,
+          });
         }
       }
-    });
 
-    // Trigger the authentication
-    await GoogleSignIn.instance.authenticate();
+      return user;
+    } else {
+      // Mobile implementation (your existing code)
+      await initializeGoogleSignIn();
 
-    // Wait for the user from the event stream
-    final GoogleSignInAccount? googleUser = await completer.future.timeout(
-      Duration(seconds: 30),
-      onTimeout: () {
-        authEventSubscription?.cancel();
-        return null;
-      },
-    );
+      final Completer<GoogleSignInAccount?> completer =
+          Completer<GoogleSignInAccount?>();
 
-    // Cancel the subscription
-    authEventSubscription.cancel();
+      StreamSubscription<GoogleSignInAuthenticationEvent>? authEventSubscription;
+      authEventSubscription = GoogleSignIn.instance.authenticationEvents.listen((
+        event,
+      ) {
+        if (event is GoogleSignInAuthenticationEventSignIn) {
+          if (!completer.isCompleted) {
+            completer.complete(event.user);
+            authEventSubscription?.cancel();
+          }
+        }
+      });
 
-    if (googleUser == null) {
-      throw Exception('Google sign-in was canceled');
-    }
+      await GoogleSignIn.instance.authenticate();
 
-    // Get the authentication tokens
-    final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+      final GoogleSignInAccount? googleUser = await completer.future.timeout(
+        Duration(seconds: 30),
+        onTimeout: () {
+          authEventSubscription?.cancel();
+          return null;
+        },
+      );
 
-    // Create a new credential for Firebase
-    final credential = GoogleAuthProvider.credential(
-      idToken: googleAuth.idToken,
-    );
+      authEventSubscription.cancel();
 
-    final userCredential = await _auth.signInWithCredential(credential);
-    final user = userCredential.user;
-
-    // Create or update user document in Firestore
-    if (user != null) {
-      final userDoc = await _firestore.collection('users').doc(user.uid).get();
-      
-      if (userDoc.exists) {
-        // Existing user - only update display name and email
-        await _firestore.collection('users').doc(user.uid).update({
-          'displayName': user.displayName ?? 'No Name',
-          'email': user.email,
-        });
-      } else {
-        // New user - initialize with default values
-        await _firestore.collection('users').doc(user.uid).set({
-          'displayName': user.displayName ?? 'No Name',
-          'email': user.email,
-          'createdAt': FieldValue.serverTimestamp(),
-          'notesCount': 0,
-          'likesReceived': 0,
-          'savedNotes': 0,
-        });
+      if (googleUser == null) {
+        throw Exception('Google sign-in was canceled');
       }
-    }
 
-    return user;
-  } on GoogleSignInException catch (e) {
-    if (e.code == GoogleSignInExceptionCode.canceled) {
-      throw Exception('Sign-in was canceled');
-    } else if (e.code == GoogleSignInExceptionCode.clientConfigurationError) {
-      throw Exception('Configuration error. Please contact support.');
+      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+
+      final credential = GoogleAuthProvider.credential(
+        idToken: googleAuth.idToken,
+      );
+
+      final userCredential = await _auth.signInWithCredential(credential);
+      final user = userCredential.user;
+
+      if (user != null) {
+        final userDoc = await _firestore.collection('users').doc(user.uid).get();
+        
+        if (userDoc.exists) {
+          await _firestore.collection('users').doc(user.uid).update({
+            'displayName': user.displayName ?? 'No Name',
+            'email': user.email,
+          });
+        } else {
+          await _firestore.collection('users').doc(user.uid).set({
+            'displayName': user.displayName ?? 'No Name',
+            'email': user.email,
+            'createdAt': FieldValue.serverTimestamp(),
+            'notesCount': 0,
+            'likesReceived': 0,
+            'savedNotes': 0,
+          });
+        }
+      }
+
+      return user;
     }
-    throw Exception('Google sign-in failed: ${e.description}');
   } on FirebaseAuthException catch (e) {
     if (e.code == 'account-exists-with-different-credential') {
       throw Exception('An account already exists with the same email address.');
     } else if (e.code == 'invalid-credential') {
       throw Exception('Invalid credential. Please try again.');
+    } else if (e.code == 'popup-closed-by-user') {
+      throw Exception('Sign-in was canceled');
     }
     throw Exception('Firebase authentication failed: ${e.message}');
   } catch (e) {
-    throw Exception('An error occurred during Google sign-in.');
+    throw Exception('An error occurred during Google sign-in: $e');
   }
 }
-
 Future<void> logout() async {
-  await GoogleSignIn.instance.signOut();
+  if (!kIsWeb) {
+    await GoogleSignIn.instance.signOut();
+  }
   await _auth.signOut();
 }
 
