@@ -34,6 +34,8 @@ Linkedin-Context.txt
 /build/
 /coverage/
 
+CAMPUS_GRID_MASTER_PLAN.md
+
 # Symbolication related
 app.*.symbols
 
