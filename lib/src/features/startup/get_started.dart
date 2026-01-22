@@ -54,7 +54,7 @@ class _GetStartedPageState extends State<GetStartedPage> {
             const Spacer(flex: 2),
         
             Expanded(
-              flex: 3,
+              flex: 4,
               child: Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
